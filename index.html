@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interaktiv Test - Katta Ekran</title>
+<style>
+body, html { margin:0; padding:0; width:100%; height:100%; font-family:Arial,sans-serif; overflow:hidden; }
+canvas { position: fixed; top:0; left:0; z-index:-1; }
+
+.container {
+  position: relative;
+  width: 90%;
+  max-width: 900px;
+  min-width: 320px;
+  margin: 30px auto;
+  background: rgba(255,255,255,0.95);
+  padding: 30px;
+  border-radius: 15px;
+  box-shadow: 0 5px 25px rgba(0,0,0,0.3);
+  z-index:1;
+}
+h2 { text-align:center; color:#333; font-size:28px; margin-bottom:20px; }
+.question { display:none; margin-bottom:25px; padding:20px; border-radius:12px; border:1px solid #ddd; transition: background 0.5s, transform 0.3s, box-shadow 0.3s; font-size:22px; line-height:1.5; }
+label { display:block; margin:10px 0; cursor:pointer; position:relative; padding-left:30px; font-size:20px; }
+label input { position:absolute; left:0; top:5px; cursor:pointer; }
+
+.tick, .cross { position:absolute; left:0; top:5px; width:20px; height:20px; display:none; font-size:22px; }
+.tick::after { content:"✔"; color:green; font-weight:bold; animation:pop 0.5s; }
+.cross::after { content:"✖"; color:red; font-weight:bold; animation:pop 0.5s; }
+@keyframes pop { 0%{transform: scale(0);} 50%{transform: scale(1.5);} 100%{transform: scale(1);} }
+
+button { width:100%; padding:16px; background:#007bff; color:white; border:none; border-radius:8px; font-size:20px; cursor:pointer; transition:background 0.3s; margin-top:10px; }
+button:hover { background:#0069d9; }
+
+#result { text-align:center; margin-top:25px; font-weight:bold; font-size:24px; }
+.timer { text-align:center; font-size:20px; margin-bottom:15px; color:#e74c3c; font-weight:bold; }
+</style>
+</head>
+<body>
+<canvas id="bgCanvas"></canvas>
+<div class="container">
+<h2>Interaktiv Test</h2>
+<div class="timer" id="timer">Vaqt: 300</div>
+<div id="questions"></div>
+<div id="result"></div>
+</div>
+
+<script>
+// Canvas animatsiyasi
+const canvas = document.getElementById('bgCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+class Shape{
+  constructor(){ this.reset(); }
+  reset(){ this.x=Math.random()*canvas.width; this.y=Math.random()*canvas.height; this.size=Math.random()*30+15; this.speedX=(Math.random()-0.5)*2; this.speedY=(Math.random()-0.5)*2; this.type=Math.floor(Math.random()*3); this.hue=Math.random()*360;}
+  draw(){ ctx.fillStyle=`hsl(${this.hue},80%,60%)`; ctx.beginPath(); if(this.type===0){ctx.arc(this.x,this.y,this.size,0,Math.PI*2);ctx.fill();} else if(this.type===1){ctx.fillRect(this.x-this.size/2,this.y-this.size/2,this.size,this.size);} else{ctx.moveTo(this.x,this.y-this.size/2);ctx.lineTo(this.x-this.size/2,this.y+this.size/2);ctx.lineTo(this.x+this.size/2,this.y+this.size/2);ctx.closePath();ctx.fill();}}
+  update(){ this.x+=this.speedX*speedFactor; this.y+=this.speedY*speedFactor; if(this.x<0||this.x>canvas.width)this.speedX*=-1; if(this.y<0||this.y>canvas.height)this.speedY*=-1; this.hue+=hueFactor; if(this.hue>360)this.hue=0; this.draw();}
+}
+
+const shapes=[];
+for(let i=0;i<60;i++) shapes.push(new Shape());
+
+let gradOffset=0;
+let speedFactor=1;
+let hueFactor=0.5;
+
+function animate(){
+  gradOffset+=0.5;
+  let grad=ctx.createLinearGradient(0,0,canvas.width,canvas.height);
+  grad.addColorStop(0, `hsl(${gradOffset},70%,50%)`);
+  grad.addColorStop(0.5, `hsl(${(gradOffset+120)%360},70%,50%)`);
+  grad.addColorStop(1, `hsl(${(gradOffset+240)%360},70%,50%)`);
+  ctx.fillStyle=grad;
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  shapes.forEach(s=>s.update());
+  requestAnimationFrame(animate);
+}
+animate();
+
+window.addEventListener('resize',()=>{ canvas.width=window.innerWidth; canvas.height=window.innerHeight; });
+
+// Savollar
+const questions = [
+{q:"1. O‘zbekiston poytaxti?", options:["Samarqand","Toshkent","Buxoro"], correct:[1]},
+{q:"2. 2+2=?", options:["3","4","5"], correct:[1]},
+{q:"3. HTML tili nima uchun?", options:["Dizayn","Strukturani yaratish","Matematika"], correct:[1]},
+{q:"4. CSS nima uchun?", options:["Rang berish","Matematika","Dasturlash"], correct:[0]},
+{q:"5. JavaScript nima?", options:["Dasturlash tili","Rasm","Musika"], correct:[0]}
+];
+
+const containerDiv = document.getElementById("questions");
+questions.forEach((q,i)=>{
+  let div=document.createElement("div");
+  div.classList.add("question");
+  let html=`<p>${q.q}</p>`;
+  if(q.correct.length===1){
+    q.options.forEach((opt,j)=>{ html+=`<label><input type="radio" name="q${i}" value="${j}"> ${opt}<span class="tick"></span><span class="cross"></span></label>`; });
+  } else{
+    q.options.forEach((opt,j)=>{ html+=`<label><input type="checkbox" name="q${i}" value="${j}"> ${opt}<span class="tick"></span><span class="cross"></span></label>`; });
+  }
+  div.innerHTML=html;
+  containerDiv.appendChild(div);
+});
+
+let currentQuestion=0;
+const questionDivs=document.querySelectorAll(".question");
+questionDivs[currentQuestion].style.display="block";
+
+let time=300;
+let timer=setInterval(()=>{ time--; document.getElementById("timer").innerText="Vaqt: "+time; if(time<=0){ clearInterval(timer); finishTest(); } },1000);
+
+function showNextQuestion(){ 
+  if(currentQuestion<questionDivs.length-1){ 
+    questionDivs[currentQuestion].style.display="none"; 
+    currentQuestion++; 
+    questionDivs[currentQuestion].style.display="block"; 
+  } else{ finishTest(); } 
+}
+
+function checkAnswer(index){
+  const qDiv=questionDivs[index];
+  let q=questions[index];
+  let labels=qDiv.querySelectorAll("label");
+  labels.forEach(label=>{ label.querySelector(".tick").style.display="none"; label.querySelector(".cross").style.display="none"; });
+  let selected=Array.from(qDiv.querySelectorAll('input:checked')).map(a=>Number(a.value));
+  let correct=q.correct.slice().sort().toString();
+  if(selected.sort().toString()===correct){
+    labels.forEach(label=>{ if(label.querySelector('input:checked')) label.querySelector(".tick").style.display="inline"; });
+    qDiv.style.backgroundColor="rgba(144,238,144,0.7)"; speedFactor=0.5; hueFactor=0.2;
+  } else{
+    labels.forEach(label=>{ if(label.querySelector('input:checked')) label.querySelector(".cross").style.display="inline"; });
+    qDiv.style.backgroundColor="rgba(255,99,71,0.7)"; speedFactor=2; hueFactor=1.5;
+  }
+  qDiv.querySelectorAll('input').forEach(inp=>inp.disabled=true);
+  setTimeout(showNextQuestion,2000);
+}
+
+containerDiv.addEventListener("change", e=>{
+  let qIndex=Array.from(questionDivs).indexOf(e.target.closest(".question"));
+  checkAnswer(qIndex);
+});
+
+function finishTest(){
+  clearInterval(timer);
+  let score=0;
+  questions.forEach((q,i)=>{
+    const qDiv=questionDivs[i];
+    let selected=Array.from(qDiv.querySelectorAll('input:checked')).map(a=>Number(a.value));
+    if(selected.sort().toString()===q.correct.slice().sort().toString()) score++;
+    qDiv.querySelectorAll('input').forEach(inp=>inp.disabled=true);
+  });
+  let percent=Math.round((score/questions.length)*100);
+  if(percent>=80){ speedFactor=0.3; hueFactor=0.2; } else if(percent>=50){ speedFactor=0.8; hueFactor=0.5; } else { speedFactor=1.5; hueFactor=1.0; }
+  let grade="";
+  if(percent>=90) grade="A";
+  else if(percent>=70) grade="B";
+  else if(percent>=50) grade="C";
+  else grade="F";
+  document.getElementById("result").innerHTML=`<p><strong>Natija:</strong> ${score}/${questions.length}</p><p><strong>Foiz:</strong> ${percent}%</p><p><strong>Baho:</strong> ${grade}</p>`;
+}
+</script>
+</body>
+</html>
